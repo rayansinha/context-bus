@@ -1,0 +1,19 @@
+services:
+  - type: web
+    name: context-bus
+    runtime: docker
+    plan: free
+    rootDir: backend
+    healthCheckPath: /health
+    envVars:
+      - key: EMBEDDING_PROVIDER
+        value: cohere
+      # Render asks for these when you create the service
+      - key: COHERE_API_KEY
+        sync: false
+      - key: DATABASE_URL
+        sync: false
+      - key: API_KEYS
+        sync: false
+      - key: PUBLIC_URL
+        sync: false

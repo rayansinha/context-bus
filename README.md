@@ -1,0 +1,99 @@
+# Context Bus
+
+Shared memory for your AI assistants. Save a decision in ChatGPT, and Claude Code can find it.
+
+```
+Claude Code ──(API key)──┐
+ChatGPT ──────(OAuth)────┼──> /mcp ──┐
+Scripts ──────(API key)──┴──> REST ──┴──> FastAPI ──> Postgres + pgvector
+```
+
+- **One endpoint.** Assistants connect over MCP; anything else can use the REST API.
+- **Hybrid search.** Keyword and meaning rankings are merged. If the embedding provider is
+  down, notes still save and keyword search still works.
+- **Private by user.** Your key decides whose data you see. A caller cannot name another user.
+- **Runs offline.** Local mode makes embeddings on your own machine.
+
+## Run it locally
+
+You need Docker.
+
+```bash
+python3 scripts/setup_env.py yourname   # writes .env and prints your API key
+docker compose up --build
+curl http://localhost:8000/health
+```
+
+The first save downloads a 90 MB model.
+
+## Connect Claude Code
+
+```bash
+claude mcp add --transport http --scope user context-bus http://localhost:8000/mcp \
+  --header "Authorization: Bearer YOUR_API_KEY"
+```
+
+Then ask: *"Save to context bus: the hero section should be blue"*, and in another session,
+*"What did we decide about the hero?"*
+
+## Deploy
+
+ChatGPT needs a public https address, so deploy before connecting it.
+
+1. **Supabase:** create a project, open the SQL editor, and run
+   `supabase/migrations/001_init.sql`. Under **Connect**, copy the **Session pooler**
+   connection string and fill in your database password.
+2. **Render:** choose **New > Blueprint** and pick this repo. Enter:
+
+   | Variable | Value |
+   | --- | --- |
+   | `DATABASE_URL` | the Supabase string |
+   | `API_KEYS` | `yourname:` followed by the output of `openssl rand -hex 32` |
+   | `COHERE_API_KEY` | from the Cohere dashboard |
+   | `PUBLIC_URL` | your `https://….onrender.com` address, no trailing slash |
+
+   If Render gives you a different address than you expected, correct `PUBLIC_URL` and redeploy.
+
+Free tier limits: a Cohere trial key allows 1,000 calls a month, and each save or search uses
+one. Supabase pauses free projects after a week without activity.
+
+## Connect ChatGPT
+
+Custom GPT Actions have been retired, so this uses a custom MCP server.
+
+1. In ChatGPT, open **Plugins**, select **+**, then **Add custom MCP server**.
+2. Enter `https://your-address/mcp` and choose OAuth.
+3. On the Context Bus page that opens, paste your API key once. ChatGPT gets its own token
+   and never sees the key.
+
+Availability depends on your ChatGPT plan and workspace settings.
+
+## Connect something else
+
+For any other app that supports remote MCP with OAuth, add its sign-in host to
+`ALLOWED_REDIRECT_HOSTS`. Or use REST:
+
+```bash
+curl -X POST http://localhost:8000/context/add \
+  -H "X-API-Key: YOUR_API_KEY" -H "Content-Type: application/json" \
+  -d '{"agent_id":"script","session_id":"demo","content":"The hero should be blue"}'
+
+curl -X POST http://localhost:8000/context/get \
+  -H "X-API-Key: YOUR_API_KEY" -H "Content-Type: application/json" \
+  -d '{"query":"hero color"}'
+```
+
+Interactive API docs are at `/docs`.
+
+## Limits to know about
+
+- Notes are stored as plain text in your database. Do not save passwords or keys.
+- One assistant reads what another wrote, so a malicious note could try to instruct it. The
+  server tells assistants to treat notes as reference only, which lowers the risk but does not
+  remove it.
+- Users are listed in `API_KEYS`. There is no sign-up, so this suits you or a small team.
+- Switching embedding provider leaves older notes findable by keyword only.
+
+## License
+
+MIT
