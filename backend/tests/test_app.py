@@ -250,3 +250,10 @@ def test_real_local_model_finds_by_meaning():
         assert add(c, "We chose Postgres to store everything")["searchable_by_meaning"] is True
         add(c, "Lunch is at noon")
         assert "Postgres" in get(c, "which database are we using")[0]["content"]
+
+
+@pytest.mark.parametrize("host", ["claude.ai", "agent.meta.ai", "muse.ai"])
+def test_other_assistants_can_register(client, host):
+    r = client.post("/register", json={"redirect_uris": [f"https://{host}/callback"],
+                                       "token_endpoint_auth_method": "none"})
+    assert r.status_code == 201

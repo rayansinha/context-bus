@@ -18,7 +18,9 @@ class Settings(BaseSettings):
     cohere_api_key: str = ""
     requests_per_minute: int = 100
     # Apps that may receive a sign-in. Stops a stranger's app from asking for access.
-    allowed_redirect_hosts: str = "chatgpt.com,claude.ai,claude.com,localhost,127.0.0.1"
+    allowed_redirect_hosts: str = (
+        "chatgpt.com,claude.ai,claude.com,agent.meta.ai,muse.ai,localhost,127.0.0.1"
+    )
 
     @field_validator("public_url")
     @classmethod

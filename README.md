@@ -1,13 +1,14 @@
 # Context Bus
 
-Shared memory for your AI assistants. Save a decision in ChatGPT, and Claude Code can find it.
+Shared memory for your AI assistants. Save a decision in Claude, and Meta's Muse can find it.
 
 ## Architecture
 
 ```mermaid
 flowchart LR
-    gpt["ChatGPT"]
     claude["Claude app"]
+    muse["Meta Muse"]
+    gpt["ChatGPT<br/>(untested)"]
     code["Claude Code"]
     script["Scripts"]
 
@@ -21,8 +22,9 @@ flowchart LR
     embed["Embeddings<br/>MiniLM / Cohere"]
     db[("Postgres<br/>+ pgvector")]
 
-    gpt -->|OAuth| mcp
     claude -->|OAuth| mcp
+    muse -->|OAuth| mcp
+    gpt -->|OAuth| mcp
     code -->|API key| mcp
     script -->|API key| rest
     mcp --> auth
@@ -34,7 +36,7 @@ flowchart LR
     classDef client fill:#dbeafe,stroke:#2563eb,color:#0f172a
     classDef core fill:#ccfbf1,stroke:#0f766e,color:#0f172a
     classDef data fill:#fef3c7,stroke:#b45309,color:#0f172a
-    class gpt,claude,code,script client
+    class claude,muse,gpt,code,script client
     class mcp,rest,auth,store core
     class embed,db data
     style server fill:transparent,stroke:#0f766e
@@ -75,7 +77,7 @@ Then ask: *"Save to context bus: the hero section should be blue"*, and in anoth
 
 ## Deploy
 
-ChatGPT needs a public https address, so deploy before connecting it.
+Claude, Muse and ChatGPT need a public https address, so deploy before connecting them.
 
 1. **Supabase:** create a project, open the SQL editor, and run
    `supabase/migrations/001_init.sql`. Under **Connect**, copy the **Session pooler**
@@ -94,7 +96,32 @@ ChatGPT needs a public https address, so deploy before connecting it.
 Free tier limits: a Cohere trial key allows 1,000 calls a month, and each save or search uses
 one. Supabase pauses free projects after a week without activity.
 
+## Connect the Claude app
+
+Add a custom connector in Claude's settings with `https://your-address/mcp`, select **Connect**,
+and paste your API key on the Context Bus page that opens.
+
+## Connect Meta Muse
+
+Muse sets up connectors in chat. Start a new chat and paste:
+
+```
+Create a custom connector named "Context Bus" for this remote MCP server:
+
+URL: https://your-address/mcp
+Transport: streamable HTTP
+Authentication: OAuth with dynamic client registration and PKCE
+Scopes: context offline_access
+
+Open the sign-in page for me. When connected, list the tools. Store the refresh token
+and use it when the access token expires.
+```
+
+Paste your API key only on the Context Bus page that opens, never in the chat.
+
 ## Connect ChatGPT
+
+Not yet tested with a live ChatGPT account.
 
 Custom GPT Actions have been retired, so this uses a custom MCP server.
 
