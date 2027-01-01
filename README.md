@@ -2,11 +2,48 @@
 
 Shared memory for your AI assistants. Save a decision in ChatGPT, and Claude Code can find it.
 
+## Architecture
+
+```mermaid
+flowchart LR
+    gpt["ChatGPT"]
+    claude["Claude app"]
+    code["Claude Code"]
+    script["Scripts"]
+
+    subgraph server["Context Bus (FastAPI)"]
+        mcp["MCP<br/>/mcp"]
+        rest["REST<br/>/context"]
+        auth["Identify<br/>user"]
+        store["Save and<br/>search"]
+    end
+
+    embed["Embeddings<br/>MiniLM / Cohere"]
+    db[("Postgres<br/>+ pgvector")]
+
+    gpt -->|OAuth| mcp
+    claude -->|OAuth| mcp
+    code -->|API key| mcp
+    script -->|API key| rest
+    mcp --> auth
+    rest --> auth
+    auth --> store
+    store <--> embed
+    store <--> db
+
+    classDef client fill:#dbeafe,stroke:#2563eb,color:#0f172a
+    classDef core fill:#ccfbf1,stroke:#0f766e,color:#0f172a
+    classDef data fill:#fef3c7,stroke:#b45309,color:#0f172a
+    class gpt,claude,code,script client
+    class mcp,rest,auth,store core
+    class embed,db data
+    style server fill:transparent,stroke:#0f766e
 ```
-Claude Code ──(API key)──┐
-ChatGPT ──────(OAuth)────┼──> /mcp ──┐
-Scripts ──────(API key)──┴──> REST ──┴──> FastAPI ──> Postgres + pgvector
-```
+
+Every request is tied to one user before it reaches any notes. Each search ranks that user's
+notes by meaning and by keyword, then merges the two lists.
+
+## Features
 
 - **One endpoint.** Assistants connect over MCP; anything else can use the REST API.
 - **Hybrid search.** Keyword and meaning rankings are merged. If the embedding provider is
